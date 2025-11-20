@@ -1,10 +1,8 @@
 import random
-import smtplib
-import ssl
-from email.message import EmailMessage
-from datetime import datetime, timedelta  # ✅ needed for expiry
+from datetime import datetime, timedelta
 
 from flask import current_app
+from twilio.rest import Client  # make sure twilio is installed
 from extensions import db
 from models.otp_log import OtpLog
 
@@ -16,67 +14,36 @@ def generate_otp(length: int = 6) -> str:
     return str(random.randint(start, end))
 
 
-# ========== EMAIL OTP ==========
-
-def send_email_otp(recipient_email: str, otp_code: str) -> None:
+def normalize_phone(phone_number: str) -> str:
     """
-    Send OTP to user's email using Gmail SMTP.
-    If SMTP fails (e.g., bad credentials), log error and DO NOT crash.
+    Normalise phone number to E.164 format.
+    - If already starts with '+', return as is.
+    - If starts with '91' and length 12 -> '+91xxxxxxxxxx'
+    - If 10-digit Indian mobile -> '+91xxxxxxxxxx'
     """
-    smtp_server = current_app.config.get("EMAIL_HOST", "smtp.gmail.com")
-    port = current_app.config.get("EMAIL_PORT", 587)
-    use_tls = current_app.config.get("EMAIL_USE_TLS", True)
+    phone_number = phone_number.strip()
 
-    sender_email = current_app.config.get("EMAIL_HOST_USER")
-    password = current_app.config.get("EMAIL_HOST_PASSWORD")
+    # Already E.164
+    if phone_number.startswith("+"):
+        return phone_number
 
-    if not sender_email or not password:
-        print("[WARN] EMAIL_HOST_USER or EMAIL_HOST_PASSWORD not set. Skipping real email send.")
-        print(f"[DEBUG] Would send OTP {otp_code} to {recipient_email}")
-        return
+    # 91XXXXXXXXXX
+    if phone_number.startswith("91") and len(phone_number) == 12:
+        return "+" + phone_number
 
-    msg = EmailMessage()
-    msg["Subject"] = "Your FarmerMarket OTP Code"
-    msg["From"] = sender_email
-    msg["To"] = recipient_email
-    msg.set_content(
-        f"Your FarmerMarket verification code is {otp_code}.\n"
-        f"This code is valid for 10 minutes.\n\n"
-        f"If you did not request this, please ignore this email."
-    )
+    # 10-digit Indian mobile
+    if len(phone_number) == 10 and phone_number.isdigit():
+        return "+91" + phone_number
 
-    context = ssl.create_default_context()
+    # Fallback: just prefix '+'
+    return "+" + phone_number
 
-    try:
-        with smtplib.SMTP(smtp_server, port) as server:
-            if use_tls:
-                server.starttls(context=context)
-            server.login(sender_email, password)
-            server.send_message(msg)
-            print(f"[INFO] OTP email sent to {recipient_email}")
-    except Exception as e:
-        # 🔴 Don’t crash if Gmail is misconfigured
-        print("[ERROR] Failed to send OTP email:", e)
-        print(f"[DEBUG] OTP was {otp_code} for {recipient_email}")
-
-
-# ========== SMS OTP (PHONE) ==========
 
 def send_sms_otp(phone_number: str, otp_code: str) -> None:
     """
-    Send OTP via SMS to the given phone number.
-
-    For real SMS, plug in Twilio / Msg91 / other provider.
-    Currently:
-      - If twilio is not installed/configured → just prints OTP.
+    Send OTP via SMS using Twilio.
+    If Twilio is not configured correctly, log the error and DO NOT crash.
     """
-    try:
-        from twilio.rest import Client  # type: ignore
-    except ImportError:
-        print("[WARN] twilio not installed. Skipping real SMS send.")
-        print(f"[DEBUG] Would send SMS OTP {otp_code} to {phone_number}")
-        return
-
     account_sid = current_app.config.get("TWILIO_ACCOUNT_SID")
     auth_token = current_app.config.get("TWILIO_AUTH_TOKEN")
     from_number = current_app.config.get("TWILIO_FROM_NUMBER")
@@ -86,56 +53,47 @@ def send_sms_otp(phone_number: str, otp_code: str) -> None:
         print(f"[DEBUG] Would send SMS OTP {otp_code} to {phone_number}")
         return
 
-    client = Client(account_sid, auth_token)
-    body = f"Your FarmerMarket verification code is {otp_code}. It is valid for 10 minutes."
+    to_number = normalize_phone(phone_number)
+    print("[DEBUG] Using Twilio SID:", account_sid)
+    print("[DEBUG] Sending SMS from", from_number, "to", to_number)
 
-    message = client.messages.create(
-        body=body,
-        from_=from_number,
-        to=phone_number
-    )
-    print(f"[INFO] OTP SMS sent to {phone_number}, Twilio SID: {message.sid}")
+    try:
+        client = Client(account_sid, auth_token)
+        body = f"Your FarmerMarket verification code is {otp_code}. It is valid for 10 minutes."
+        message = client.messages.create(
+            body=body,
+            from_=from_number,
+            to=to_number
+        )
+        print(f"[INFO] OTP SMS sent to {to_number}, Twilio SID: {message.sid}")
+    except Exception as e:
+        print("[ERROR] Failed to send SMS OTP:", e)
+        print(f"[DEBUG] OTP was {otp_code} for {to_number}")
 
 
-# ========== CREATE OTP FOR BOTH EMAIL + SMS ==========
-
-def create_otp_for_user_all_channels(user_id: int, validity_minutes: int = 10) -> None:
+def create_sms_otp_for_user(user_id: int, validity_minutes: int = 10) -> None:
     """
-    Generate ONE OTP code, store it twice (EMAIL and SMS) and send via both channels.
+    Generate ONE OTP code, store it for SMS channel and send via SMS.
     """
     from models.user import User  # local import to avoid circular import
+
+    user = User.query.get(user_id)
+    if not user or not user.phone:
+        print("[WARN] Cannot create SMS OTP: user or phone missing.")
+        return
 
     otp_code = generate_otp()
     expires_at = datetime.utcnow() + timedelta(minutes=validity_minutes)
 
-    user = User.query.get(user_id)
-    if not user:
-        return
-
-    # EMAIL OTP LOG
-    email_log = OtpLog(
-        user_id=user.id,
-        channel="EMAIL",
-        otp_code=otp_code,
-        is_used=False,
-        expires_at=expires_at,
-    )
-    db.session.add(email_log)
-
-    # SMS OTP LOG
-    sms_log = OtpLog(
+    otp_log = OtpLog(
         user_id=user.id,
         channel="SMS",
         otp_code=otp_code,
         is_used=False,
         expires_at=expires_at,
     )
-    db.session.add(sms_log)
-
+    db.session.add(otp_log)
     db.session.commit()
 
-    # Send over both channels
-    if user.email:
-        send_email_otp(user.email, otp_code)
-    if user.phone:
-        send_sms_otp(user.phone, otp_code)
+    # send SMS
+    send_sms_otp(user.phone, otp_code)
