@@ -95,7 +95,7 @@ class BlockchainService:
             
             # Sign and send
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             
             # Wait for receipt
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
@@ -139,7 +139,7 @@ class BlockchainService:
             })
             
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
             tx_hash_hex = receipt.transactionHash.hex()
             
@@ -173,7 +173,7 @@ class BlockchainService:
             })
             
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
             
             print(f"[INFO] Order {order_id} marked out for delivery on-chain")
@@ -223,7 +223,7 @@ class BlockchainService:
             })
             
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
             tx_hash_hex = receipt.transactionHash.hex()
             
@@ -265,7 +265,7 @@ class BlockchainService:
             })
             
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
             tx_hash_hex = receipt.transactionHash.hex()
             
@@ -307,7 +307,7 @@ class BlockchainService:
             })
             
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.system_private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
             tx_hash_hex = receipt.transactionHash.hex()
             

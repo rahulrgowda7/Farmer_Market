@@ -1,5 +1,16 @@
 # backend/app.py
 
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load .env file from project root
+project_root = Path(__file__).parent.parent
+env_path = project_root / ".env"
+if env_path.exists():
+    load_dotenv(env_path)
+    print(f"[INFO] Loaded environment from: {env_path}")
+
 from flask import Flask
 from config import DevelopmentConfig
 from extensions import db

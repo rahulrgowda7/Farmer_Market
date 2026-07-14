@@ -28,7 +28,7 @@ class Config:
     # ===============================
     #   BLOCKCHAIN CONFIG
     # ===============================
-    WEB3_PROVIDER_URI = os.environ.get("WEB3_PROVIDER_URI", "http://127.0.0.1:7545")
+    WEB3_PROVIDER_URI = os.environ.get("WEB3_PROVIDER_URI", "http://127.0.0.1:8545")
     SMART_CONTRACT_ADDRESS = os.environ.get("SMART_CONTRACT_ADDRESS", "0xYourContractAddress")
 
     # ABI file path
@@ -36,6 +36,10 @@ class Config:
         "SMART_CONTRACT_ABI_PATH",
         os.path.join(os.path.dirname(__file__), "contracts", "OrderEscrow.json")
     )
+    
+    # System Wallet for blockchain transactions
+    SYSTEM_WALLET_ADDRESS = os.environ.get("SYSTEM_WALLET_ADDRESS")
+    SYSTEM_WALLET_PRIVATE_KEY = os.environ.get("SYSTEM_WALLET_PRIVATE_KEY")
 
     # ===============================
     #   EMAIL (Gmail SMTP) CONFIG
